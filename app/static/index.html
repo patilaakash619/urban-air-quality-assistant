@@ -1,0 +1,292 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Urban Air Quality Assistant — India</title>
+  <link rel="stylesheet" href="/static/styles.css">
+</head>
+<body>
+  <a class="skip-link" href="#main-content">Skip to main content</a>
+
+  <header class="site-header">
+    <div class="container header-inner">
+      <div>
+        <p class="eyebrow">Open-Meteo Live Measurements + Gemini Household Guidance</p>
+        <h1>Urban Air Quality Assistant</h1>
+        <p class="subtitle">
+          Real-time AQI, PM2.5, and PM10 for Indian cities with personalized daily health and emission actions.
+        </p>
+      </div>
+    </div>
+  </header>
+
+  <main id="main-content" class="container" tabindex="-1">
+    <div id="status-announcer" class="sr-only" aria-live="polite" aria-atomic="true"></div>
+
+    <section class="card" aria-labelledby="planner-heading">
+      <h2 id="planner-heading">1. City &amp; Household Profile</h2>
+      <p id="form-instructions" class="helper-text">
+        AQI, PM2.5, and PM10 values are fetched directly from Open-Meteo and cached for 10 minutes.
+        Gemini generates guidance only — never pollutant measurements.
+      </p>
+
+      <form id="advisory-form" aria-describedby="form-instructions" novalidate>
+        <div class="form-group">
+          <label for="city-input">Indian City <span aria-hidden="true">*</span></label>
+          <input
+            id="city-input"
+            name="city"
+            type="text"
+            autocomplete="address-level2"
+            placeholder="e.g., Delhi, Mumbai, Bengaluru, Lucknow"
+            required
+            aria-required="true"
+            aria-describedby="city-help city-error"
+            aria-invalid="false"
+          >
+          <p id="city-help" class="helper-text">
+            Enter any Indian city or select a quick-fill option below.
+          </p>
+          <p id="city-error" class="field-error" role="alert" hidden></p>
+        </div>
+
+        <div class="quick-cities" role="group" aria-label="Popular Indian cities">
+          <span class="quick-label" id="quick-cities-label">Quick select:</span>
+          <button type="button" class="chip-btn" data-city="Delhi" aria-pressed="false">Delhi</button>
+          <button type="button" class="chip-btn" data-city="Mumbai" aria-pressed="false">Mumbai</button>
+          <button type="button" class="chip-btn" data-city="Bengaluru" aria-pressed="false">Bengaluru</button>
+          <button type="button" class="chip-btn" data-city="Chennai" aria-pressed="false">Chennai</button>
+          <button type="button" class="chip-btn" data-city="Kolkata" aria-pressed="false">Kolkata</button>
+          <button type="button" class="chip-btn" data-city="Hyderabad" aria-pressed="false">Hyderabad</button>
+          <button type="button" class="chip-btn" data-city="Pune" aria-pressed="false">Pune</button>
+          <button type="button" class="chip-btn" data-city="Lucknow" aria-pressed="false">Lucknow</button>
+        </div>
+
+        <fieldset class="profile-fieldset">
+          <legend>Household Members &amp; Indoor Setup</legend>
+          <div class="checkbox-grid">
+            <label class="checkbox-card" for="kids-checkbox">
+              <input id="kids-checkbox" name="kids" type="checkbox">
+              <span>
+                <strong>Children at home</strong>
+                <small>School-age kids or toddlers</small>
+              </span>
+            </label>
+
+            <label class="checkbox-card" for="seniors-checkbox">
+              <input id="seniors-checkbox" name="seniors" type="checkbox">
+              <span>
+                <strong>Seniors (60+)</strong>
+                <small>Higher cardiovascular &amp; lung sensitivity</small>
+              </span>
+            </label>
+
+            <label class="checkbox-card" for="respiratory-checkbox">
+              <input id="respiratory-checkbox" name="respiratory_condition" type="checkbox">
+              <span>
+                <strong>Respiratory condition</strong>
+                <small>Asthma, COPD, bronchitis, or allergies</small>
+              </span>
+            </label>
+
+            <label class="checkbox-card" for="purifier-checkbox">
+              <input id="purifier-checkbox" name="purifier" type="checkbox">
+              <span>
+                <strong>HEPA air purifier</strong>
+                <small>Available in bedroom or living space</small>
+              </span>
+            </label>
+          </div>
+        </fieldset>
+
+        <div class="form-group">
+          <label for="commute-select">Primary Commute Mode</label>
+          <select id="commute-select" name="commute_mode" aria-describedby="commute-help">
+            <option value="public_transit">Public Transit (Metro / Bus / Suburban Rail)</option>
+            <option value="two_wheeler">Two-Wheeler (Scooter / Motorcycle)</option>
+            <option value="walk">Walking</option>
+            <option value="cycle">Cycling</option>
+            <option value="car">Car / Cab</option>
+            <option value="work_from_home">Work from Home</option>
+          </select>
+          <p id="commute-help" class="helper-text">
+            Used to tailor exposure reduction and lower-emission alternatives.
+          </p>
+        </div>
+
+        <div class="button-row">
+          <button type="submit" id="submit-advise-btn" class="btn-primary">
+            Get Personalized Advisory
+          </button>
+          <button type="button" id="check-aqi-btn" class="btn-secondary">
+            Check Live AQI Only
+          </button>
+        </div>
+      </form>
+    </section>
+
+    <div id="error-banner" class="alert-banner" role="alert" aria-live="assertive" hidden></div>
+    <div id="advisory-notice" class="notice-banner" role="status" aria-live="polite" hidden></div>
+
+    <section id="measurement-section" class="card" aria-labelledby="measurement-heading" hidden>
+      <div class="section-header">
+        <div>
+          <h2 id="measurement-heading">2. Measured Air Quality (Open-Meteo)</h2>
+          <p id="location-subtitle" class="helper-text"></p>
+        </div>
+        <span id="cache-badge" class="meta-badge"></span>
+      </div>
+
+      <div class="metrics-grid">
+        <div class="aqi-hero" id="aqi-hero">
+          <p class="metric-label">US AQI (Measured)</p>
+          <p class="aqi-number" id="aqi-value">--</p>
+          <p class="aqi-level-pill" id="aqi-level-pill">Level --</p>
+          <p class="aqi-summary" id="aqi-summary"></p>
+        </div>
+
+        <div class="pollutant-cards">
+          <div class="metric-box">
+            <p class="metric-label">PM2.5 (Fine Particulate)</p>
+            <p class="metric-value" id="pm25-value">--</p>
+            <p class="metric-note">Penetrates deep into lungs and bloodstream</p>
+          </div>
+          <div class="metric-box">
+            <p class="metric-label">PM10 (Coarse Particulate)</p>
+            <p class="metric-value" id="pm10-value">--</p>
+            <p class="metric-note">Road dust, construction, and biomass particles</p>
+          </div>
+          <div class="metric-box">
+            <p class="metric-label">Measurement Time &amp; Source</p>
+            <p class="metric-value metric-value-sm" id="measured-at-value">--</p>
+            <p class="metric-note" id="aqi-source-note">Open-Meteo Air Quality API</p>
+          </div>
+        </div>
+      </div>
+
+      <div class="aqi-scale" id="aqi-scale" role="img" aria-label="US AQI 6-level reference scale">
+        <div class="scale-step" data-level="1">1. Good (0–50)</div>
+        <div class="scale-step" data-level="2">2. Moderate (51–100)</div>
+        <div class="scale-step" data-level="3">3. Sensitive (101–150)</div>
+        <div class="scale-step" data-level="4">4. Unhealthy (151–200)</div>
+        <div class="scale-step" data-level="5">5. Very Unhealthy (201–300)</div>
+        <div class="scale-step" data-level="6">6. Hazardous (301+)</div>
+      </div>
+    </section>
+
+    <section id="advisory-section" class="card" aria-labelledby="advisory-heading" hidden>
+      <div class="section-header">
+        <h2 id="advisory-heading">3. Household Advisory &amp; Action Plan</h2>
+        <button
+          type="button"
+          id="toggle-all-btn"
+          class="btn-secondary btn-sm"
+          aria-pressed="false"
+        >
+          Show All Sections
+        </button>
+      </div>
+
+      <div class="verdict-box" role="region" aria-labelledby="verdict-label">
+        <h3 id="verdict-label">Today's Verdict</h3>
+        <p id="verdict-text"></p>
+      </div>
+
+      <div
+        id="advisory-tablist"
+        class="tablist"
+        role="tablist"
+        aria-label="Action categories"
+      >
+        <button
+          type="button"
+          role="tab"
+          id="tab-morning"
+          aria-controls="panel-morning"
+          aria-selected="true"
+          tabindex="0"
+        >
+          Morning
+        </button>
+        <button
+          type="button"
+          role="tab"
+          id="tab-afternoon"
+          aria-controls="panel-afternoon"
+          aria-selected="false"
+          tabindex="-1"
+        >
+          Afternoon
+        </button>
+        <button
+          type="button"
+          role="tab"
+          id="tab-evening"
+          aria-controls="panel-evening"
+          aria-selected="false"
+          tabindex="-1"
+        >
+          Evening
+        </button>
+        <button
+          type="button"
+          role="tab"
+          id="tab-indoor"
+          aria-controls="panel-indoor"
+          aria-selected="false"
+          tabindex="-1"
+        >
+          Indoor Tips
+        </button>
+        <button
+          type="button"
+          role="tab"
+          id="tab-sustainable"
+          aria-controls="panel-sustainable"
+          aria-selected="false"
+          tabindex="-1"
+        >
+          Sustainable Alternatives
+        </button>
+      </div>
+
+      <div id="panel-morning" class="tabpanel" role="tabpanel" aria-labelledby="tab-morning" tabindex="0">
+        <h3>Morning Actions (6 AM – 11 AM)</h3>
+        <ul id="list-morning" class="action-list"></ul>
+      </div>
+
+      <div id="panel-afternoon" class="tabpanel" role="tabpanel" aria-labelledby="tab-afternoon" tabindex="0" hidden>
+        <h3>Afternoon Actions (12 PM – 4 PM)</h3>
+        <ul id="list-afternoon" class="action-list"></ul>
+      </div>
+
+      <div id="panel-evening" class="tabpanel" role="tabpanel" aria-labelledby="tab-evening" tabindex="0" hidden>
+        <h3>Evening Actions (5 PM – 10 PM)</h3>
+        <ul id="list-evening" class="action-list"></ul>
+      </div>
+
+      <div id="panel-indoor" class="tabpanel" role="tabpanel" aria-labelledby="tab-indoor" tabindex="0" hidden>
+        <h3>Indoor Protection Tips</h3>
+        <ul id="list-indoor" class="action-list"></ul>
+      </div>
+
+      <div id="panel-sustainable" class="tabpanel" role="tabpanel" aria-labelledby="tab-sustainable" tabindex="0" hidden>
+        <h3>Sustainable Alternatives</h3>
+        <ul id="list-sustainable" class="action-list"></ul>
+      </div>
+    </section>
+  </main>
+
+  <footer class="site-footer">
+    <div class="container">
+      <p>
+        Data source: <a href="https://open-meteo.com/en/docs/air-quality-api" target="_blank" rel="noopener noreferrer">Open-Meteo Air Quality &amp; Geocoding APIs</a>.
+        Always pair text AQI levels with local clinical advice for acute respiratory symptoms.
+      </p>
+    </div>
+  </footer>
+
+  <script src="/static/app.js" defer></script>
+</body>
+</html>
